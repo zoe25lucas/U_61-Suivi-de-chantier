@@ -1344,8 +1344,8 @@ const Impression = () => {
               <div className="print-page-wrap" id="pg-entreprise">
                 <div className="p-header-main formation-header">
                   <div className="p-avatar-box">
-                    <div className="p-avatar-ring" style={{ width: '130px', height: '130px', background: 'white !important', border: '3.5px solid var(--accent)' }}>
-                      <img src="/logo-sogea.png" style={{ width: '78%', height: '78%', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', objectFit: 'contain', borderRadius: '50%' }} />
+                    <div className="p-avatar-ring p-logo-ring" style={{ width: '130px', height: '130px', border: '3.5px solid var(--accent)' }}>
+                      <img src="/logo-sogea.png" alt="Logo Sogea" style={{ position: 'absolute', inset: 0, margin: 'auto', width: '74%', height: '74%', objectFit: 'contain', transform: 'none', minWidth: 0, minHeight: 0 }} />
                     </div>
                   </div>
                   <div className="p-info-box">
@@ -1474,6 +1474,7 @@ const Impression = () => {
         .p-chip { background: white !important; border: 1px solid var(--border); border-radius: 20px; padding: 6px 12px; font-size: 10.5px; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; width: auto; -webkit-print-color-adjust: exact; }
         .p-chip svg { color: var(--accent); opacity: 0.8; }
         .p-header-main { display: flex; gap: 3rem; align-items: center; margin-bottom: 2rem; border-bottom: 1.5px solid var(--border); padding-bottom: 2rem; }
+        .p-logo-ring { background: #ffffff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .p-avatar-ring { width: 150px; height: 150px; border-radius: 50%; border: 3px solid var(--accent); overflow: hidden; position: relative; flex-shrink: 0; }
         .formation-logo-box { width: 240px !important; height: 100px !important; }
         .logo-stripes-bg { width: 100%; height: 100%; border-radius: 16px; border: 2.5px solid var(--accent); background: repeating-linear-gradient(45deg, rgba(139,110,78,0.05), rgba(139,110,78,0.05) 10px, transparent 10px, transparent 20px) !important; display: flex; align-items: center; justify-content: center; padding: 12px; }
