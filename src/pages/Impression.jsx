@@ -87,6 +87,13 @@ const DEFAULT_COMPANY = {
 
 // Informations de la page de garde (alignées sur la fiche Annexe 12 signée)
 const COVER_SITE_URL = 'u-61-suivi-de-chantier.vercel.app';
+const SITE_ORIGIN = `https://${COVER_SITE_URL}`;
+// Lien cliquable vers la page correspondante du site (le PDF est rendu en version numérique)
+const SiteLink = ({ path = '/', label = 'Voir sur le site' }) => (
+  <a className="p-site-link" href={`${SITE_ORIGIN}${path}`} target="_blank" rel="noreferrer">
+    <span className="p-site-link-ico">↗</span> {label} : <span className="p-site-link-url">{COVER_SITE_URL}{path.split('?')[0]}</span>
+  </a>
+);
 const COVER_INFO = [
   { label: 'Entreprise d\'accueil', value: 'Sogea Est BTP', sub: 'Agence de Krautergersheim · VINCI Construction' },
   { label: 'Maître d\'apprentissage', value: 'Benoît HERTZOG', sub: 'Chef de secteur' },
@@ -534,6 +541,7 @@ const Impression = () => {
 
             <div className="p-chantier-header-extended">
               <div className="p-header-left">
+                <SiteLink path={`/chantiers?id=${c.id}`} label="Ce chantier sur le site" />
                 <h1 className="p-chantier-title-main">{c.nom || "Sans nom"}</h1>
                 <div className="p-address-row">
                   <MapPin size={14} color="var(--accent)" />
@@ -713,6 +721,7 @@ const Impression = () => {
   const renderCompetencesU61 = () => (
     <div className="print-page-wrap p-comp-table-page" id="pg-competences">
       <div className="competences-header-text">
+        <SiteLink path="/competences" label="Les compétences sur le site" />
         <h1>Annexe 12 - BTS « BÂTIMENT » - Épreuve U61 SUIVI DE CHANTIER – SESSION 2027</h1>
         <h2>Fiche de cadrage et de suivi de période en entreprise (apprentissage)</h2>
       </div>
@@ -844,6 +853,11 @@ const Impression = () => {
         <React.Fragment key={theme.id}>
           {themeDocPages(doc).map((src, i) => (
             <div className="print-page-wrap p-docpage" key={`${theme.id}-${i}`} id={i === 0 ? `pg-theme-${theme.id}` : undefined}>
+              {i === 0 && (
+                <div className="p-docpage-link">
+                  <SiteLink path={`/themes?id=${theme.id}`} label={`Thème N°${themeNumberMap[theme.id] || ''} sur le site`} />
+                </div>
+              )}
               <img src={src} alt={`${theme.title} — page ${i + 1}`} />
             </div>
           ))}
@@ -860,6 +874,7 @@ const Impression = () => {
             <div className="p-eyebrow">THÈME D'ÉTUDE · THÈME N°{themeNumberMap[theme.id] || ''}</div>
           </div>
         </div>
+        <SiteLink path={`/themes?id=${theme.id}`} label="Ce thème sur le site" />
         <h1 className="p-chantier-title-main" style={{ marginBottom: '8px' }}>Thème N°{themeNumberMap[theme.id] || ''} — {theme.title}</h1>
         {linkedCh && (
           <div className="p-address-row" style={{ marginBottom: '14px' }}>
@@ -1088,6 +1103,11 @@ const Impression = () => {
                   </div>
                 </div>
               </div>
+              <a className="p-cover-site" href={SITE_ORIGIN} target="_blank" rel="noreferrer">
+                <span className="p-cover-site-title">Ce rapport existe aussi en version web, avec les mêmes informations</span>
+                <span className="p-cover-site-url">↗ {COVER_SITE_URL}</span>
+                <span className="p-cover-site-sub">Cliquez sur le lien : chaque partie du rapport renvoie aussi vers sa page du site</span>
+              </a>
             </div>
           </div>
 
@@ -1097,6 +1117,7 @@ const Impression = () => {
               <div className="p-header-main" style={{ marginBottom: '2.5rem' }}>
                 <div className="p-info-box">
                   <div className="p-eyebrow">AVANT-PROPOS</div>
+                  <SiteLink path="/avant-propos" />
                   <h1 className="p-name">Remerciements</h1>
                 </div>
               </div>
@@ -1186,6 +1207,7 @@ const Impression = () => {
                 <div className="p-header-main" style={{ marginBottom: '2rem' }}>
                   <div className="p-info-box">
                     <div className="p-eyebrow">AVANT-PROPOS</div>
+                    <SiteLink path="/avant-propos" />
                     <h1 className="p-name">Introduction</h1>
                   </div>
                 </div>
@@ -1200,6 +1222,7 @@ const Impression = () => {
                 <div className="p-header-main" style={{ marginBottom: '1.5rem' }}>
                   <div className="p-info-box">
                     <div className="p-eyebrow">AVANT-PROPOS</div>
+                    <SiteLink path="/avant-propos" />
                     <h1 className="p-name">Ma mission en entreprise</h1>
                     <div className="p-sub">{MISSION.poste}{MISSION.posteReel ? ` — ${MISSION.posteReel.toLowerCase()}` : ''}</div>
                   </div>
@@ -1228,6 +1251,7 @@ const Impression = () => {
                 <div className="p-header-main" style={{ marginBottom: '1.2rem' }}>
                   <div className="p-info-box">
                     <div className="p-eyebrow">AVANT-PROPOS</div>
+                    <SiteLink path="/avant-propos" />
                     <h1 className="p-name">Calendrier d'alternance</h1>
                     <div className="p-sub">2 semaines en entreprise / 2 semaines au CFA</div>
                   </div>
@@ -1249,6 +1273,7 @@ const Impression = () => {
                   </div></div>
                   <div className="p-info-box">
                     <div className="p-eyebrow">{profile.eyebrow}</div>
+                    <SiteLink path="/profil" label="Mon profil sur le site" />
                     <h1 className="p-name">{profile.full_name}</h1>
                     <div className="p-sub">{withLiveAge(profile.age_text, profile.birth_date)}</div>
                     <div className="p-contact-row">
@@ -1294,6 +1319,7 @@ const Impression = () => {
                   </div>
                   <div className="p-info-box">
                      <div className="p-eyebrow">{formation.eyebrow || 'FORMATION PROFESSIONNELLE'}</div>
+                     <SiteLink path="/formation" label="Ma formation sur le site" />
                      <h1 className="p-name">{formation.name || 'BTS Bâtiment'}</h1>
                      <div className="p-sub">{formation.sub || 'En alternance'}</div>
                      <div className="p-contacts">
@@ -1324,6 +1350,7 @@ const Impression = () => {
                   </div>
                   <div className="p-info-box">
                     <div className="p-eyebrow">{entreprise.eyebrow}</div>
+                    <SiteLink path="/entreprise" label="Mon entreprise sur le site" />
                     <h1 className="p-name">{entreprise.name}</h1>
                     <div className="p-sub">{entreprise.sub}</div>
                     <div className="p-contacts">
@@ -1616,6 +1643,16 @@ const Impression = () => {
         .p-cover-info-qr { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
         .p-cover-info-qr img { width: 52px; height: 52px; flex-shrink: 0; border-radius: 4px; }
         .p-cover-info-qr .p-cover-info-sub { overflow-wrap: normal; }
+        .p-cover-site { display: block; width: 100%; margin-top: 16px; padding: 18px 20px; border-radius: 16px; background: var(--ink) !important; color: #fff !important; text-decoration: none; text-align: center; -webkit-print-color-adjust: exact; }
+        .p-cover-site-title { display: block; font-family: 'Inter', sans-serif; font-size: 15px; font-weight: 800; letter-spacing: 0.3px; }
+        .p-cover-site-url { display: block; font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 900; margin: 6px 0 4px; color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+        .p-cover-site-sub { display: block; font-family: 'Inter', sans-serif; font-size: 10px; font-weight: 500; opacity: 0.75; }
+        .p-site-link { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 10px; padding: 4px 12px; border-radius: 20px; border: 1px solid var(--accent); background: #fff !important; font-family: 'Inter', sans-serif; font-size: 10.5px; font-weight: 800; color: var(--accent) !important; text-decoration: none; white-space: nowrap; width: fit-content; -webkit-print-color-adjust: exact; }
+        .p-site-link-url { text-decoration: underline; font-weight: 700; }
+        .p-site-link + h1 { margin-top: 0; }
+        .p-docpage { position: relative; }
+        .p-docpage-link { position: absolute; top: 4mm; left: 0; right: 0; display: flex; justify-content: center; z-index: 5; }
+        .p-docpage-link .p-site-link { margin: 0; }
 
         /* Ajustements pour tenir sur une page A4 */
         .p-col-left > .print-card:last-child, .p-col-right > .print-card:last-child { margin-bottom: 0; }
