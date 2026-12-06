@@ -704,6 +704,24 @@
   letter-spacing: 0.05em;
 }
 
+/* Champs du mode édition (Chronologie, Intervenants) : bien visibles */
+.data-row:has(.data-input) { align-items: center; gap: 12px; }
+.data-input {
+  flex: 1;
+  min-width: 0;
+  max-width: 260px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--ink);
+  text-align: right;
+  background: #ffffff;
+  border: 1px solid var(--border-mid, #d8cbb8);
+  border-radius: 8px;
+}
+.data-input::placeholder { color: var(--ink-dim, #b5a892); font-style: italic; }
+.data-input:focus { outline: none; border-color: var(--accent, #8b6e4e); box-shadow: 0 0 0 3px rgba(139,110,78,0.15); }
+
 .data-value {
   color: var(--ink-mid);
   font-weight: 500;

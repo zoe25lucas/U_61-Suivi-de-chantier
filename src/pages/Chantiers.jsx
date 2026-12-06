@@ -1412,7 +1412,7 @@ const Chantiers = () => {
                             type="date" 
                             value={datesChantier?.appelOffre || ''} 
                             onChange={(e) => handleUpdateNested('datesChantier', 'appelOffre', e.target.value)}
-                            style={{ border: 'none', background: 'transparent', textAlign: 'right', borderBottom: '1px solid #eee', fontSize: '12px', width: '120px' }}
+                            className="data-input"
                           />
                         </div>
                         <div className="data-row">
@@ -1421,7 +1421,7 @@ const Chantiers = () => {
                             type="date" 
                             value={datesChantier?.gagne || ''} 
                             onChange={(e) => handleUpdateNested('datesChantier', 'gagne', e.target.value)}
-                            style={{ border: 'none', background: 'transparent', textAlign: 'right', borderBottom: '1px solid #eee', fontSize: '12px', width: '120px' }}
+                            className="data-input"
                           />
                         </div>
                       </>
@@ -1448,7 +1448,7 @@ const Chantiers = () => {
                                 type="date" 
                                 value={datesChantier?.debut || ''} 
                                 onChange={(e) => handleUpdateNested('datesChantier', 'debut', e.target.value)}
-                                style={{ border: 'none', background: 'transparent', textAlign: 'right', borderBottom: '1px solid #eee', fontSize: '12px', width: '120px' }}
+                                className="data-input"
                               />
                             </div>
                             <div className="data-row">
@@ -1457,7 +1457,7 @@ const Chantiers = () => {
                                 type="date" 
                                 value={datesChantier?.fin || ''} 
                                 onChange={(e) => handleUpdateNested('datesChantier', 'fin', e.target.value)}
-                                style={{ border: 'none', background: 'transparent', textAlign: 'right', borderBottom: '1px solid #eee', fontSize: '12px', width: '120px' }}
+                                className="data-input"
                               />
                             </div>
                           </>
@@ -1483,19 +1483,20 @@ const Chantiers = () => {
                   <h3 className="section-card-title"><Building2 size={18} /> Intervenants</h3>
                   <div className="data-table">
                     {[
-                      { label: 'MOA', key: 'maitreOuvrage', value: maitreOuvrage },
-                      { label: 'MOE', key: 'maitreOeuvre', value: maitreOeuvre },
-                      { label: 'CSPS', key: 'csps', value: csps },
-                      { label: 'CT', key: 'controleTechnique', value: controleTechnique },
-                      { label: 'Marché', key: 'marche', value: marche },
+                      { label: 'MOA', key: 'maitreOuvrage', value: maitreOuvrage, placeholder: "Maître d'ouvrage (ex : SDEA)" },
+                      { label: 'MOE', key: 'maitreOeuvre', value: maitreOeuvre, placeholder: "Maître d'œuvre / bureau d'études" },
+                      { label: 'CSPS', key: 'csps', value: csps, placeholder: 'Coordinateur SPS (ex : Socotec)' },
+                      { label: 'CT', key: 'controleTechnique', value: controleTechnique, placeholder: 'Contrôleur technique (ex : Apave)' },
+                      { label: 'Marché', key: 'marche', value: marche, placeholder: 'Public / Privé' },
                     ].map(field => (
                       <div key={field.key} className="data-row">
                         <span className="data-label">{field.label}</span>
                         {isEditing ? (
                           <input 
                             value={field.value || ''} 
-                            onChange={(e) => handleUpdateSelected(field.key, e.target.value)} 
-                            style={{ border: 'none', background: 'transparent', textAlign: 'right', borderBottom: '1px solid #eee', fontSize: '12px', width: '120px' }}
+                            onChange={(e) => handleUpdateSelected(field.key, e.target.value)}
+                            placeholder={field.placeholder}
+                            className="data-input"
                           />
                         ) : (
                           <span className="data-value">{field.value || '-'}</span>

@@ -360,8 +360,8 @@ export default function Entreprise() {
       )}
       <div className="profil-header">
         <div className="profil-avatar-wrap">
-          <div className="profil-avatar-ring">
-            <img src="/logo-sogea.png" alt="Logo Sogea" style={{ position: 'absolute', inset: 0, margin: 'auto', width: '74%', height: '74%', objectFit: 'contain' }} />
+          <div className="profil-avatar-ring profil-logo-ring">
+            <img src="/logo-sogea.png" alt="Logo Sogea" />
           </div>
         </div>
 
