@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Fragment } from 'react';
+import React, { useState, useEffect, useRef, Fragment } from 'react';
 import { supabase } from '../lib/supabase';
 import { 
   Mail, Phone, MapPin, User, Clock, BookOpen, Award, ExternalLink, Building2, Globe, Star, Users, CheckSquare, Square, Briefcase, List, FileText
@@ -223,6 +223,106 @@ const COMPETENCES_REF = {
   }
 };
 
+// --- Ajustement des pages à l'A4 ---
+// Chaque page (.print-page-wrap) est mesurée à l'écran (même largeur qu'à l'impression) :
+//  - elle tient sur une feuille : rien à faire ;
+//  - elle dépasse un peu : son contenu est légèrement réduit pour tenir sur une feuille
+//    (évite qu'un bloc insécable parte seul sur la feuille suivante en laissant un grand blanc) ;
+//  - elle est nettement plus longue : elle s'écoule sur N feuilles pleines (marges répétées
+//    sur chaque feuille), sans blocs insécables qui créeraient des trous.
+// Renvoie la page de départ de chaque page identifiée et le total de feuilles.
+const MIN_ZOOM_ONE_PAGE = 0.8;
+const MIN_ZOOM_SAVE_PAGE = 0.88;
+const MIN_ZOOM_CHANTIER = 0.68;
+const isFooterEl = (el) => el.classList.contains('page-context-footer') || el.classList.contains('page-number-footer');
+// Blocs à ne jamais couper entre deux feuilles (carte satellite, photos) : s'ils tombent
+// sur une fin de feuille, on les pousse au début de la feuille suivante.
+const KEEP_WHOLE = '.p-large-map-section, .p-main-photo-frame, .p-gallery-preview-mini';
+const keepWhole = (w, cs, room, zoom) => {
+  const keeps = [...w.querySelectorAll(KEEP_WHOLE)];
+  keeps.forEach(k => { if (k.dataset.pushed) { k.style.marginTop = ''; delete k.dataset.pushed; } });
+  const SLACK = 24; // marge de sécurité avant la fin de feuille
+  keeps.forEach(k => {
+    const top0 = w.getBoundingClientRect().top + parseFloat(cs.paddingTop);
+    const r = k.getBoundingClientRect();
+    const top = r.top - top0, bottom = r.bottom - top0;
+    if (r.height >= room - SLACK) return;
+    const boundary = (Math.floor(top / room) + 1) * room;
+    if (bottom > boundary - SLACK) {
+      const cur = parseFloat(getComputedStyle(k).marginTop) || 0;
+      k.style.marginTop = `${cur + (boundary - top) / zoom}px`;
+      k.dataset.pushed = '1';
+    }
+  });
+};
+const paginate = (doc) => {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'height:296mm;position:absolute;visibility:hidden;';
+  doc.appendChild(probe);
+  const A4 = probe.getBoundingClientRect().height;
+  probe.remove();
+  const wraps = [...doc.querySelectorAll('.print-page-wrap')].filter(w => !w.parentElement.closest('.print-page-wrap'));
+  const content = (w) => [...w.children].filter(c => !isFooterEl(c));
+  const setZoom = (w, z) => content(w).forEach(c => { c.style.zoom = z === 1 ? '' : String(z); });
+  wraps.forEach(w => {
+    w.classList.remove('is-flow'); w.style.minHeight = ''; w.style.counterIncrement = ''; setZoom(w, 1);
+    w.querySelectorAll('[data-pushed]').forEach(k => { k.style.marginTop = ''; delete k.dataset.pushed; });
+  });
+
+  const starts = {};
+  let page = 0;
+  wraps.forEach(w => {
+    let n = 1;
+    const fixed = w.classList.contains('p-cover') || w.classList.contains('p-docpage');
+    if (!fixed) {
+      const cs = getComputedStyle(w);
+      const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+      const room = A4 - pad; // hauteur utile d'une feuille
+      // Hauteur réellement occupée par le contenu (pas la hauteur minimale de la page)
+      const used = () => {
+        const top = w.getBoundingClientRect().top + parseFloat(cs.paddingTop);
+        return content(w).reduce((m, c) => {
+          if (getComputedStyle(c).position === 'absolute') return m;
+          return Math.max(m, c.getBoundingClientRect().bottom - top);
+        }, 0);
+      };
+      let h = used();
+      if (h > room + 1) {
+        let z = 1;
+        let fits = false;
+        // Fiches chantier : on accepte de resserrer davantage pour garder une page par fiche
+        const minZ = w.classList.contains('p-ch') ? MIN_ZOOM_CHANTIER : MIN_ZOOM_ONE_PAGE;
+        if (room / h >= minZ) {
+          // Un peu trop long : on resserre pour tenir sur une feuille (sans descendre sous MIN_ZOOM_ONE_PAGE)
+          z = (room / h) * 0.99;
+          while (z >= minZ) { setZoom(w, z); if (used() <= room) { fits = true; break; } z *= 0.97; }
+          if (!fits) setZoom(w, 1);
+        }
+        if (!fits) {
+          // Nettement plus long : la page s'écoule sur plusieurs feuilles
+          w.classList.add('is-flow');
+          const cap = room * 0.98;
+          const fitIn = (zz) => { setZoom(w, zz); keepWhole(w, cs, room, zz); return used(); };
+          h = fitIn(1);
+          n = Math.ceil(h / cap);
+          // Juste au-dessus d'un nombre entier de feuilles : on resserre pour en gagner une
+          let saved = false;
+          for (z = ((n - 1) * cap) / h; n > 1 && z >= MIN_ZOOM_SAVE_PAGE; z *= 0.97) {
+            if (fitIn(z) <= (n - 1) * cap) { n -= 1; saved = true; break; }
+          }
+          if (!saved) fitIn(1);
+        }
+      }
+      // Hauteur exacte de n feuilles (les marges sont répétées sur chaque feuille)
+      w.style.minHeight = n > 1 ? `calc(${n} * 296mm - ${(n - 1) * pad}px)` : '';
+    }
+    w.style.counterIncrement = `page ${n}`;
+    if (w.id) starts[w.id] = page + 1;
+    page += n;
+  });
+  return { starts, total: page };
+};
+
 const Impression = () => {
   const [data, setData] = useState({ profile: null, certifications: [], formation: null, entreprise: null, chantiers: [], journal: [], themes: [] });
   const [loading, setLoading] = useState(true);
@@ -230,16 +330,23 @@ const Impression = () => {
   const periodesAlternance = usePeriodesAlternance();
   const { content: avantPropos } = useAvantPropos();
   const { remerciements: REMERCIEMENTS, introduction: INTRODUCTION, mission: MISSION, note_examens: NOTE_EXAMENS } = avantPropos;
+  // ?tout dans l'adresse : tout le dossier est coché d'emblée
+  const toutCoche = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('tout');
   const [selection, setSelection] = useState({
     avantPropos: true,
     profil: true,
     formation: true,
     entreprise: true,
-    chantiers: false,
-    themes: false,
-    competences: false,
+    chantiers: toutCoche,
+    themes: toutCoche,
+    competences: toutCoche,
     conclusion: true
   });
+
+  // Mise en page mesurée : chaque page est ajustée à la feuille A4 (voir paginate),
+  // et le sommaire / la numérotation suivent le nombre réel de feuilles.
+  const docRef = useRef(null);
+  const [pageLayout, setPageLayout] = useState(null);
 
   const [selectedChantierIds, setSelectedChantierIds] = useState([]);
   const [selectedThemeIds, setSelectedThemeIds] = useState([]);
@@ -290,6 +397,25 @@ const Impression = () => {
     };
     fetchAll();
   }, []);
+
+  useEffect(() => {
+    if (loading) return;
+    let cancelled = false;
+    const run = async () => {
+      const doc = docRef.current;
+      if (!doc) return;
+      try { await document.fonts?.ready; } catch { /* polices indisponibles : on mesure quand même */ }
+      const imgs = [...doc.querySelectorAll('img')].filter(img => !img.complete);
+      await Promise.race([
+        Promise.all(imgs.map(img => new Promise(r => { img.addEventListener('load', r, { once: true }); img.addEventListener('error', r, { once: true }); }))),
+        new Promise(r => setTimeout(r, 5000)),
+      ]);
+      if (cancelled || !docRef.current) return;
+      setPageLayout(paginate(docRef.current));
+    };
+    const t = setTimeout(run, 50);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [loading, selection, selectedChantierIds, selectedThemeIds]);
 
   if (loading || !data.profile) return <div className="loading-print">Génération du book technique...</div>;
 
@@ -380,6 +506,8 @@ const Impression = () => {
   if (pagesComp) { sectionPages.competences = pageCursor; pageCursor += pagesComp; }
   if (pagesConclusion) { sectionPages.conclusion = pageCursor; pageCursor += pagesConclusion; }
   const totalPages = pageCursor - 1;
+  // Numéro de page mesuré (feuilles réelles) quand la mise en page est faite, sinon estimation
+  const pg = (id, fallback) => (pageLayout && pageLayout.starts[id]) || fallback;
 
   // Numérotation séquentielle des thèmes IMPRIMÉS (si on en saute un, les suivants se renumérotent)
   const themeNumberMap = {};
@@ -563,7 +691,7 @@ const Impression = () => {
       return (
         <React.Fragment key={c.id}>
           {/* PAGE 1: HEADER + MAP + INFO */}
-          <div className="print-page-wrap" id={`pg-ch-${c.id}`}>
+          <div className="print-page-wrap p-ch p-ch-1" id={`pg-ch-${c.id}`}>
             <div className="p-header-top">
                <div className="p-header-left">
                   <div className="p-company-logo">SOGEA</div>
@@ -687,7 +815,7 @@ const Impression = () => {
           </div>
 
           {/* PAGE 2: GALLERY, SKILLS, JOURNAL & CHECKLISTS */}
-          <div className="print-page-wrap">
+          <div className="print-page-wrap p-ch p-ch-2">
              <div className="p-cards-grid-mixed">
                 <div className="p-mixed-col">
                    {c.illustrations && c.illustrations.length > 1 && (
@@ -729,7 +857,7 @@ const Impression = () => {
                 </div>
              </div>
 
-             <div className="p-checklists-row" style={{ marginTop: '2rem' }}>
+             <div className="p-checklists-row">
                 {Object.values(CHECKLIST_SECTIONS).map((section, sidx) => (
                   <div key={sidx} className="print-card checklist-card">
                      <div className="p-card-head-mini">{section.title.toUpperCase()}</div>
@@ -1099,7 +1227,7 @@ const Impression = () => {
       </div>
 
       <div className="impression-preview">
-        <div className="print-document" style={{ '--total-pages': `"${totalPages}"` }}>
+        <div className="print-document" ref={docRef} style={{ '--total-pages': `"${pageLayout ? pageLayout.total : totalPages}"` }}>
           {/* PAGE DE GARDE (toujours présente) */}
           <div className="print-page-wrap p-cover">
             <div className="p-cover-accent"></div>
@@ -1176,7 +1304,7 @@ const Impression = () => {
           {/* SOMMAIRE INTELLIGENT (généré selon la sélection) */}
           {hasAnySelection && (
             <div className="print-page-wrap p-toc-page">
-              <div className="p-header-main" style={{ marginBottom: '3rem' }}>
+              <div className="p-header-main" style={{ marginBottom: '1.25rem', paddingBottom: '1.25rem' }}>
                 <div className="p-info-box">
                   <div className="p-eyebrow">DOSSIER TECHNIQUE U61</div>
                   <h1 className="p-name">Sommaire</h1>
@@ -1186,20 +1314,20 @@ const Impression = () => {
               <div className="p-toc-list">
                 {sectionPages.introduction && (
                   <>
-                    <div className="p-toc-row clickable" onClick={() => goToPage('pg-remerciements')}><span className="p-toc-label">Remerciements</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {sectionPages.remerciements}</span></div>
-                    <div className="p-toc-row clickable" onClick={() => goToPage('pg-introduction')}><span className="p-toc-label">Introduction</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {sectionPages.introduction}</span></div>
-                    <div className="p-toc-row clickable" onClick={() => goToPage('pg-mission')}><span className="p-toc-label">Ma mission en entreprise</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {sectionPages.mission}</span></div>
-                    <div className="p-toc-row clickable" onClick={() => goToPage('pg-calendrier')}><span className="p-toc-label">Calendrier d'alternance</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {sectionPages.calendrier}</span></div>
+                    <div className="p-toc-row clickable" onClick={() => goToPage('pg-remerciements')}><span className="p-toc-label">Remerciements</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {pg('pg-remerciements', sectionPages.remerciements)}</span></div>
+                    <div className="p-toc-row clickable" onClick={() => goToPage('pg-introduction')}><span className="p-toc-label">Introduction</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {pg('pg-introduction', sectionPages.introduction)}</span></div>
+                    <div className="p-toc-row clickable" onClick={() => goToPage('pg-mission')}><span className="p-toc-label">Ma mission en entreprise</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {pg('pg-mission', sectionPages.mission)}</span></div>
+                    <div className="p-toc-row clickable" onClick={() => goToPage('pg-calendrier')}><span className="p-toc-label">Calendrier d'alternance</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {pg('pg-calendrier', sectionPages.calendrier)}</span></div>
                   </>
                 )}
                 {sectionPages.profil && (
-                  <div className="p-toc-row clickable" onClick={() => goToPage('pg-profil')}><span className="p-toc-label">Mon Profil</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {sectionPages.profil}</span></div>
+                  <div className="p-toc-row clickable" onClick={() => goToPage('pg-profil')}><span className="p-toc-label">Mon Profil</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {pg('pg-profil', sectionPages.profil)}</span></div>
                 )}
                 {sectionPages.formation && (
-                  <div className="p-toc-row clickable" onClick={() => goToPage('pg-formation')}><span className="p-toc-label">Ma Formation</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {sectionPages.formation}</span></div>
+                  <div className="p-toc-row clickable" onClick={() => goToPage('pg-formation')}><span className="p-toc-label">Ma Formation</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {pg('pg-formation', sectionPages.formation)}</span></div>
                 )}
                 {sectionPages.entreprise && (
-                  <div className="p-toc-row clickable" onClick={() => goToPage('pg-entreprise')}><span className="p-toc-label">Mon Entreprise</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {sectionPages.entreprise}</span></div>
+                  <div className="p-toc-row clickable" onClick={() => goToPage('pg-entreprise')}><span className="p-toc-label">Mon Entreprise</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {pg('pg-entreprise', sectionPages.entreprise)}</span></div>
                 )}
 
                 {/* Arborescence des chantiers (récap avant) */}
@@ -1207,13 +1335,13 @@ const Impression = () => {
                   <>
                     <div className="p-toc-section-head">Mes Chantiers</div>
                     {sectionPages.recapChantiers && (
-                      <div className="p-toc-row clickable" onClick={() => goToPage('pg-recap-chantiers')}><span className="p-toc-label">Récapitulatif des compétences</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {sectionPages.recapChantiers}</span></div>
+                      <div className="p-toc-row clickable" onClick={() => goToPage('pg-recap-chantiers')}><span className="p-toc-label">Récapitulatif des compétences</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {pg('pg-recap-chantiers', sectionPages.recapChantiers)}</span></div>
                     )}
                     {orderedChantierRows.map(row => (
                       <div key={row.id} className={`p-toc-row toc-depth-${row.depth} ${row.isParent ? 'is-parent' : 'clickable'}`} onClick={row.isParent ? undefined : () => goToPage(`pg-ch-${row.id}`)}>
                         <span className="p-toc-label">{row.nom}</span>
                         {!row.isParent && <span className="p-toc-dots"></span>}
-                        {!row.isParent && <span className="p-toc-page">p. {chantierPageMap[row.id]}</span>}
+                        {!row.isParent && <span className="p-toc-page">p. {pg(`pg-ch-${row.id}`, chantierPageMap[row.id])}</span>}
                       </div>
                     ))}
                   </>
@@ -1224,24 +1352,24 @@ const Impression = () => {
                   <>
                     <div className="p-toc-section-head">Thèmes d'étude</div>
                     {sectionPages.recapThemes && (
-                      <div className="p-toc-row clickable" onClick={() => goToPage('pg-recap-themes')}><span className="p-toc-label">Récapitulatif des compétences</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {sectionPages.recapThemes}</span></div>
+                      <div className="p-toc-row clickable" onClick={() => goToPage('pg-recap-themes')}><span className="p-toc-label">Récapitulatif des compétences</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {pg('pg-recap-themes', sectionPages.recapThemes)}</span></div>
                     )}
                     {themesToPrint.map(t => (
                       <div key={t.id} className="p-toc-row toc-depth-1 clickable" onClick={() => goToPage(`pg-theme-${t.id}`)}>
                         <span className="p-toc-label">Thème N°{themeNumberMap[t.id]} — {t.title}</span>
                         <span className="p-toc-dots"></span>
-                        <span className="p-toc-page">p. {themePageMap[t.id]}</span>
+                        <span className="p-toc-page">p. {pg(`pg-theme-${t.id}`, themePageMap[t.id])}</span>
                       </div>
                     ))}
                   </>
                 )}
 
                 {sectionPages.competences && (
-                  <div className="p-toc-row clickable" style={{ marginTop: '8px' }} onClick={() => goToPage('pg-competences')}><span className="p-toc-label">Compétences — Tableau U61</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {sectionPages.competences}</span></div>
+                  <div className="p-toc-row clickable" style={{ marginTop: '8px' }} onClick={() => goToPage('pg-competences')}><span className="p-toc-label">Compétences — Tableau U61</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {pg('pg-competences', sectionPages.competences)}</span></div>
                 )}
 
                 {sectionPages.conclusion && (
-                  <div className="p-toc-row clickable" style={{ marginTop: '8px' }} onClick={() => goToPage('pg-conclusion-0')}><span className="p-toc-label">Conclusion — bilan et projet professionnel</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {sectionPages.conclusion}</span></div>
+                  <div className="p-toc-row clickable" style={{ marginTop: '8px' }} onClick={() => goToPage('pg-conclusion-0')}><span className="p-toc-label">Conclusion — bilan et projet professionnel</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {pg('pg-conclusion-0', sectionPages.conclusion)}</span></div>
                 )}
               </div>
               <div className="page-context-footer">Sommaire</div>
@@ -1518,6 +1646,9 @@ const Impression = () => {
           .content, .impression-page, .impression-preview { padding: 0 !important; margin: 0 !important; }
           .print-page-wrap:last-child { page-break-after: auto; }
           .p-cover { height: 296mm; min-height: 0; overflow: hidden; }
+          /* Carte satellite : l'ombre et les calques 3D de Leaflet sortent en rectangle noir dans le PDF */
+          .p-large-map-section { box-shadow: none !important; }
+          .p-large-map-section .leaflet-pane, .p-large-map-section .leaflet-layer, .p-large-map-section .leaflet-tile-container, .p-large-map-section .leaflet-tile { will-change: auto !important; }
         }
         body { margin: 0; background: #111; counter-reset: page; }
         .print-document { width: 210mm; margin: 0 auto; }
@@ -1534,6 +1665,9 @@ const Impression = () => {
             margin-bottom: 0;
           }
         }
+        .print-page-wrap { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+        .p-main-photo-frame, .p-gallery-preview-mini { break-inside: avoid; }
+        .print-page-wrap.is-flow .print-card, .print-page-wrap.is-flow .p-comp-cat, .print-page-wrap.is-flow .print-org-col-item { break-inside: auto; }
         .p-docpage { padding: 0 !important; background: #fff !important; }
         .p-docpage img { display: block; width: 210mm; height: 296mm; object-fit: contain; }
         .page-number-footer { position: absolute; bottom: 30px; right: 60px; font-size: 11px; font-family: 'Inter', sans-serif; font-weight: 800; color: var(--accent); letter-spacing: 1.5px; opacity: 0.6; text-transform: uppercase; z-index: 100; }
@@ -1646,7 +1780,7 @@ const Impression = () => {
         .p-main-photo-frame { width: 100%; height: 100%; border-radius: 20px; overflow: hidden; border: 2px solid var(--accent); }
         .p-main-photo-frame img { width: 100%; height: 100%; object-fit: cover; }
         
-        .p-large-map-section { width: 100%; height: 380px; border-radius: 32px; overflow: hidden; margin-bottom: 2rem; border: 2px solid white; box-shadow: 0 10px 30px rgba(0,0,0,0.15); position: relative; background: #1a222c !important; }
+        .p-large-map-section { break-inside: avoid; contain: paint; isolation: isolate; width: 100%; height: 300px; border-radius: 32px; overflow: hidden; margin-bottom: 2rem; border: 2px solid white; box-shadow: 0 10px 30px rgba(0,0,0,0.15); position: relative; background: #1a222c !important; }
         .p-map-placeholder-satellite { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; position: relative; background-image: url('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/16/35160/24185') !important; background-size: cover !important; background-position: center !important; -webkit-print-color-adjust: exact; }
         .p-map-marker-center { width: 32px; height: 42px; background: #ef4444 !important; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center; z-index: 20; border: 4px solid white; box-shadow: 0 6px 15px rgba(0,0,0,0.5); }
         .p-map-marker-center::after { content: ''; width: 10px; height: 10px; background: white; border-radius: 50%; transform: rotate(45deg); }
@@ -1719,6 +1853,48 @@ const Impression = () => {
         .p-cover-site-title { display: block; font-family: 'Inter', sans-serif; font-size: 15px; font-weight: 800; letter-spacing: 0.3px; }
         .p-cover-site-url { display: block; font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 900; margin: 6px 0 4px; color: #fff; text-decoration: underline; text-underline-offset: 4px; }
         .p-cover-site-sub { display: block; font-family: 'Inter', sans-serif; font-size: 10px; font-weight: 500; opacity: 0.75; }
+        /* Fiche chantier compacte : chaque page tient sur une feuille A4 */
+        .p-ch .p-header-top { margin-bottom: 10px; }
+        .p-ch .p-eyebrow { margin-bottom: 2px; }
+        .p-ch .print-card { border-radius: 16px; padding: 12px 16px; margin-bottom: 10px; }
+        .p-ch .p-card-head { font-size: 15px; gap: 8px; margin-bottom: 8px; }
+        .p-ch .p-card-head svg { width: 15px; height: 15px; }
+        .p-ch .p-card-text { font-size: 11.5px; line-height: 1.45; margin: 0; }
+        .p-ch .p-chantier-header-extended { gap: 1.2rem; margin-bottom: 12px; padding-bottom: 12px; align-items: center; }
+        .p-ch .p-chantier-title-main { font-size: 28px; margin: 0 0 6px; }
+        .p-ch .p-address-row { font-size: 11.5px; margin-bottom: 6px; }
+        .p-ch .p-meta-chips-row { gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+        .p-ch .p-meta-chip { font-size: 10px; }
+        .p-ch .p-status-badge { padding: 4px 10px; font-size: 9px; }
+        .p-ch .p-header-right-photo { width: 190px; height: 125px; }
+        .p-ch .p-main-photo-frame { border-radius: 14px; }
+        .p-ch .p-comp-top { margin-bottom: 10px; }
+        .p-ch .p-comp-cats { gap: 8px; }
+        .p-ch .p-comp-cat { padding: 7px 10px; border-radius: 10px; }
+        .p-ch .p-comp-cat-title { font-size: 9.5px; margin-bottom: 5px; }
+        .p-ch .p-comp-pills { gap: 3px; }
+        .p-ch .p-comp-pill { font-size: 9.5px; line-height: 1.25; padding: 3px 7px; border-radius: 5px; }
+        .p-ch .p-large-map-section { height: 210px; border-radius: 18px; margin-bottom: 10px; }
+        .p-ch .p-large-map-section .leaflet-container { border-radius: 18px !important; }
+        .p-ch .p-cards-grid-4 { gap: 0 10px; }
+        .p-ch .p-data-table-mini { gap: 0; margin-top: 0; }
+        .p-ch .p-dt-row { flex-direction: row; align-items: baseline; gap: 8px; padding: 4px 0; font-size: 10.5px; }
+        .p-ch .p-dt-row span { flex: 0 0 92px; font-size: 8.5px; }
+        .p-ch .p-card-text-small { font-size: 10.5px; line-height: 1.4; }
+        .p-ch .p-card-text-small p { margin: 0 0 4px; }
+        .p-ch .p-cards-grid-mixed { gap: 10px; }
+        .p-ch .p-mixed-col { gap: 0; }
+        .p-ch .p-gallery-preview-mini img { max-height: 230px; object-fit: cover; }
+        .p-ch .p-journal-list-mini { gap: 5px; margin-top: 4px; }
+        .p-ch .p-journal-item-mini { gap: 10px; padding: 5px 10px; border-radius: 10px; }
+        .p-ch .p-journal-date-box { width: 80px; padding: 4px; font-size: 8.5px; border-radius: 6px; }
+        .p-ch .p-journal-desc-box { font-size: 10.5px; gap: 2px; }
+        .p-ch .p-journal-comp-badge { padding: 1px 7px; font-size: 8.5px; }
+        .p-ch .p-checklists-row { gap: 10px; margin-top: 4px; }
+        .p-ch .checklist-card { min-height: 0; padding: 12px 14px !important; }
+        .p-ch .p-card-head-mini { font-size: 11px; margin-bottom: 8px; }
+        .p-ch .p-checklist-dots { gap: 5px; }
+        .p-ch .p-checklist-dots li { font-size: 10.5px; line-height: 1.3; }
         .p-site-link { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 10px; padding: 4px 12px; border-radius: 20px; border: 1px solid var(--accent); background: #fff !important; font-family: 'Inter', sans-serif; font-size: 10.5px; font-weight: 800; color: var(--accent) !important; text-decoration: none; white-space: nowrap; width: fit-content; -webkit-print-color-adjust: exact; }
         .p-site-link-url { text-decoration: underline; font-weight: 700; }
         .p-site-link + h1 { margin-top: 0; }
@@ -1757,18 +1933,18 @@ const Impression = () => {
         .p-ap-note { font-family: 'Inter', sans-serif; font-size: 10px; font-style: italic; color: var(--accent); margin-top: 0.8rem; }
 
         /* SOMMAIRE intelligent */
-        .p-toc-list { display: flex; flex-direction: column; gap: 2px; margin-top: 1rem; }
-        .p-toc-row { display: flex; align-items: baseline; gap: 14px; padding: 10px 6px; border-bottom: 1px solid var(--border); }
+        .p-toc-list { column-count: 2; column-gap: 34px; margin-top: 0.5rem; }
+        .p-toc-row { display: flex; align-items: baseline; gap: 10px; padding: 5px 4px; border-bottom: 1px solid var(--border); break-inside: avoid; }
         .p-toc-row.clickable { cursor: pointer; border-radius: 8px; transition: background 0.15s ease; }
         @media screen { .p-toc-row.clickable:hover { background: rgba(139,110,78,0.08); } .p-toc-row.clickable:hover .p-toc-label { color: var(--accent); } }
-        .p-toc-label { font-family: 'Playfair Display', serif; font-size: 17px; font-weight: 700; color: var(--ink); }
+        .p-toc-label { font-family: 'Playfair Display', serif; font-size: 14px; font-weight: 700; color: var(--ink); }
         .p-toc-dots { flex: 1; border-bottom: 2px dotted var(--border); align-self: flex-end; margin-bottom: 4px; }
-        .p-toc-page { font-size: 13px; font-weight: 700; color: var(--accent); flex-shrink: 0; }
-        .p-toc-section-head { font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px; color: var(--accent); margin: 18px 0 4px; }
-        .p-toc-row.toc-depth-1 { padding-left: 26px; border-bottom: 1px dashed var(--border); }
-        .p-toc-row.toc-depth-1 .p-toc-label { font-size: 14px; font-weight: 600; font-family: 'Inter', sans-serif; }
+        .p-toc-page { font-size: 11.5px; font-weight: 700; color: var(--accent); flex-shrink: 0; }
+        .p-toc-section-head { font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px; color: var(--accent); margin: 14px 0 4px; break-after: avoid; }
+        .p-toc-row.toc-depth-1 { padding-left: 16px; border-bottom: 1px dashed var(--border); }
+        .p-toc-row.toc-depth-1 .p-toc-label { font-size: 11.5px; font-weight: 600; font-family: 'Inter', sans-serif; }
         .p-toc-row.toc-depth-1::before { content: "└"; color: var(--accent); opacity: 0.5; }
-        .p-toc-row.is-parent .p-toc-label { font-size: 15px; font-weight: 900; }
+        .p-toc-row.is-parent .p-toc-label { font-size: 13px; font-weight: 900; }
         .p-theme-imgs { display: flex; gap: 8px; margin-top: 10px; }
         .p-theme-imgs img { flex: 1; max-width: 33%; border-radius: 10px; max-height: 130px; object-fit: cover; }
 
