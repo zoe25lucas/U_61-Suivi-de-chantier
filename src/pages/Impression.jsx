@@ -581,7 +581,7 @@ const Impression = () => {
                 </div>
                 <div className="p-meta-chips-row">
                   <div className="p-meta-chip"><Briefcase size={12}/> <span>{c.typeProjet || "Sous-traitant – suivi de chantier"}</span></div>
-                  <div className="p-meta-chip"><User size={12}/> <span>Conducteur non assigné</span></div>
+                  <div className="p-meta-chip"><User size={12}/> <span>{c.conducteurTravaux ? `Conducteur de travaux : ${c.conducteurTravaux}` : 'Conducteur non assigné'}</span></div>
                 </div>
                 <div className="p-status-badge">CHANTIER EN COURS</div>
               </div>
@@ -668,6 +668,9 @@ const Impression = () => {
                      <div className="p-dt-row"><span>CSPS</span><strong>{lot.values.csps || "-"}</strong></div>
                      <div className="p-dt-row"><span>CT</span><strong>{lot.values.controleTechnique || "-"}</strong></div>
                      <div className="p-dt-row"><span>MARCHÉ</span><strong>{lot.values.marche || "-"}</strong></div>
+                     {(c.sous_traitants || []).filter(st => st.nom?.trim()).map((st, i) => (
+                       <div key={`st-${i}`} className="p-dt-row"><span>{i === 0 ? 'SOUS-TRAITANTS' : ''}</span><strong>{st.nom}{st.prestation ? ` (${st.prestation})` : ''}</strong></div>
+                     ))}
                   </div>
                </div>
                <div className="print-card">

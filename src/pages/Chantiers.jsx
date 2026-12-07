@@ -929,6 +929,9 @@ const Chantiers = () => {
       travauxEffectues: selectedChantier.travauxEffectues,
       competencesMobilisees: selectedChantier.competencesMobilisees,
       conducteurTravaux: selectedChantier.conducteurTravaux,
+      sous_traitants: (selectedChantier.sous_traitants || [])
+        .map(st => ({ nom: (st.nom || '').trim(), prestation: (st.prestation || '').trim() }))
+        .filter(st => st.nom || st.prestation),
       fichiersJoints: selectedChantier.fichiersJoints,
       documentsSpecifiques: selectedChantier.documentsSpecifiques,
       datesChantier: selectedChantier.datesChantier,
@@ -982,6 +985,7 @@ const Chantiers = () => {
       competencesMobilisees: [],
       fichiersJoints: [],
       documentsSpecifiques: [],
+      sous_traitants: [],
       datesChantier: { appelOffre: '', gagne: '', debut: '', fin: '' },
       photo_principale: ''
     };
@@ -1511,6 +1515,40 @@ const Chantiers = () => {
                         )}
                       </div>
                     ))}
+                  </div>
+
+                  {/* Sous-traitants présents sur le chantier */}
+                  <div className="st-block">
+                    <div className="st-title">Sous-traitants</div>
+                    {isEditing ? (
+                      <>
+                        {(selectedChantier.sous_traitants || []).map((st, i) => (
+                          <div key={i} className="st-edit-row">
+                            <input className="data-input" value={st.nom || ''} placeholder="Entreprise (ex : 3D-Découpe)"
+                              onChange={e => handleUpdateSelected('sous_traitants', (selectedChantier.sous_traitants || []).map((x, j) => j === i ? { ...x, nom: e.target.value } : x))} />
+                            <input className="data-input" value={st.prestation || ''} placeholder="Prestation (ex : sciage)"
+                              onChange={e => handleUpdateSelected('sous_traitants', (selectedChantier.sous_traitants || []).map((x, j) => j === i ? { ...x, prestation: e.target.value } : x))} />
+                            <button type="button" className="st-del" title="Supprimer ce sous-traitant"
+                              onClick={() => handleUpdateSelected('sous_traitants', (selectedChantier.sous_traitants || []).filter((_, j) => j !== i))}><Trash2 size={14} /></button>
+                          </div>
+                        ))}
+                        <button type="button" className="st-add"
+                          onClick={() => handleUpdateSelected('sous_traitants', [...(selectedChantier.sous_traitants || []), { nom: '', prestation: '' }])}>
+                          <Plus size={14} /> Ajouter un sous-traitant
+                        </button>
+                      </>
+                    ) : (selectedChantier.sous_traitants || []).filter(st => st.nom?.trim()).length ? (
+                      <div className="data-table">
+                        {selectedChantier.sous_traitants.filter(st => st.nom?.trim()).map((st, i) => (
+                          <div key={i} className="data-row">
+                            <span className="data-label">{st.prestation || 'Prestation'}</span>
+                            <span className="data-value">{st.nom}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="st-empty">Aucun sous-traitant renseigné</div>
+                    )}
                   </div>
 
                 </div>

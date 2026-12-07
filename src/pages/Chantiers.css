@@ -1568,3 +1568,12 @@
   text-decoration: underline;
 }
 
+
+/* Sous-traitants (carte Intervenants) */
+.st-block { margin-top: 1.1rem; padding-top: 0.9rem; border-top: 1px solid var(--border, rgba(44,35,24,0.12)); }
+.st-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--accent, #8b6e4e); margin-bottom: 0.5rem; }
+.st-edit-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.st-edit-row .data-input { max-width: none; text-align: left; }
+.st-del { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border, rgba(44,35,24,0.12)); background: #fff; color: #b23a2a; cursor: pointer; }
+.st-add { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; padding: 6px 12px; border-radius: 8px; border: 1px dashed var(--accent, #8b6e4e); background: transparent; color: var(--accent, #8b6e4e); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.st-empty { font-size: 13px; font-style: italic; color: var(--ink-muted, #8b7a63); }
