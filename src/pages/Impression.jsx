@@ -167,6 +167,20 @@ const extractCompId = (compStr) => {
 };
 
 // Ordonne une liste de chantiers en arborescence : parent puis ses sous-chantiers
+// Phase « appel d'offres » (statut ao_*, ou ancien statut appel_offre / perdu) : pas encore de travaux
+const isAppelOffre = (c) => ['appel_offre', 'perdu'].includes(c?.status) || String(c?.status || 'ao_en_cours').startsWith('ao_');
+const STATUS_LABELS = {
+  ao_en_cours: ["APPEL D'OFFRES EN COURS", '#FEF3C7', '#92400E'],
+  appel_offre: ["APPEL D'OFFRES EN COURS", '#FEF3C7', '#92400E'],
+  ao_gagne: ["APPEL D'OFFRES GAGNÉ", '#D1FAE5', '#065F46'],
+  ao_perdu: ["APPEL D'OFFRES NON RETENU", '#FEE2E2', '#991B1B'],
+  perdu: ["APPEL D'OFFRES NON RETENU", '#FEE2E2', '#991B1B'],
+  chantier_preparation: ['PRÉPARATION DE CHANTIER', '#DBEAFE', '#1E40AF'],
+  chantier_en_cours: ['CHANTIER EN COURS', '#D1FAE5', '#065F46'],
+  en_cours: ['CHANTIER EN COURS', '#D1FAE5', '#065F46'],
+  chantier_termine: ['CHANTIER TERMINÉ', '#E5E7EB', '#374151'],
+};
+
 const buildHierarchy = (chantiers) => {
   const byParent = {};
   chantiers.forEach(c => { if (c.parent_id) { (byParent[c.parent_id] = byParent[c.parent_id] || []).push(c); } });
@@ -439,7 +453,13 @@ const Impression = () => {
     (row.isParent && data.chantiers.some(c => c.parent_id === row.id && selectedSet.has(c.id)))
   );
   // Chantiers réellement imprimés = feuilles (sous-chantiers + chantiers indépendants), pas les groupes
-  const renderableChantiers = orderedChantierRows.filter(r => selectedSet.has(r.id) && !r.isParent);
+  const leafRows = orderedChantierRows.filter(r => selectedSet.has(r.id) && !r.isParent);
+  // Deux parties : les appels d'offres (pas encore de travaux), puis les chantiers
+  const aoChantiers = leafRows.filter(isAppelOffre);
+  const travauxChantiers = leafRows.filter(r => !isAppelOffre(r));
+  const renderableChantiers = [...aoChantiers, ...travauxChantiers];
+  const aoTocRows = orderedChantierRows.filter(r => !r.isParent && isAppelOffre(r));
+  const travauxTocRows = orderedChantierRows.filter(r => !isAppelOffre(r) && (!r.isParent || travauxChantiers.some(c => c.parent_id === r.id)));
   const themesToPrint = selection.themes ? (data.themes || []).filter(t => selectedThemeIds.includes(t.id)) : [];
 
   // Compétences réalisées par chantier (depuis le journal) — pour la matrice récap
@@ -460,11 +480,11 @@ const Impression = () => {
 
   // Récap chantiers scindé en blocs de colonnes pour tenir sur l'A4
   const RECAP_CHUNK = 8;
-  const chantierChunks = [];
-  for (let i = 0; i < renderableChantiers.length; i += RECAP_CHUNK) {
-    chantierChunks.push(renderableChantiers.slice(i, i + RECAP_CHUNK));
-  }
-  const showRecapChantiers = selection.chantiers && renderableChantiers.length > 0;
+  const chunkOf = (list) => { const out = []; for (let i = 0; i < list.length; i += RECAP_CHUNK) out.push(list.slice(i, i + RECAP_CHUNK)); return out; };
+  const aoChunks = chunkOf(aoChantiers);
+  const chantierChunks = chunkOf(travauxChantiers);
+  const showRecapAO = selection.chantiers && aoChantiers.length > 0;
+  const showRecapChantiers = selection.chantiers && travauxChantiers.length > 0;
   const showRecapThemes = themesToPrint.length > 0;
 
   const pagesRemerciements = selection.avantPropos ? 1 : 0;
@@ -473,7 +493,7 @@ const Impression = () => {
   const pagesFormation = selection.formation ? 1 : 0;
   const pagesEntreprise = selection.entreprise ? entPagesCount + 1 : 0; // + organigramme
   const pagesChantiers = renderableChantiers.length * 2; // 2 pages / chantier
-  const pagesRecapChantiers = showRecapChantiers ? chantierChunks.length : 0;
+  const pagesRecapChantiers = (showRecapChantiers ? chantierChunks.length : 0) + (showRecapAO ? aoChunks.length : 0);
   const pagesRecapThemes = showRecapThemes ? 1 : 0;
   const themePageCount = (t) => (THEME_DOCS[t.id] ? THEME_DOCS[t.id].pages : 1);
   const pagesThemes = themesToPrint.reduce((n, t) => n + themePageCount(t), 0); // 1 page / thème (ou pages du document)
@@ -496,9 +516,11 @@ const Impression = () => {
   if (pagesFormation) { sectionPages.formation = pageCursor; pageCursor += pagesFormation; }
   if (pagesEntreprise) { sectionPages.entreprise = pageCursor; pageCursor += pagesEntreprise; }
   // Récap chantiers AVANT les pages chantiers
-  if (pagesRecapChantiers) { sectionPages.recapChantiers = pageCursor; pageCursor += pagesRecapChantiers; }
   const chantierPageMap = {};
-  renderableChantiers.forEach(r => { chantierPageMap[r.id] = pageCursor; pageCursor += 2; });
+  if (showRecapAO) { sectionPages.recapAO = pageCursor; pageCursor += aoChunks.length; }
+  aoChantiers.forEach(r => { chantierPageMap[r.id] = pageCursor; pageCursor += 2; });
+  if (showRecapChantiers) { sectionPages.recapChantiers = pageCursor; pageCursor += chantierChunks.length; }
+  travauxChantiers.forEach(r => { chantierPageMap[r.id] = pageCursor; pageCursor += 2; });
   // Récap thèmes AVANT les pages thèmes
   if (pagesRecapThemes) { sectionPages.recapThemes = pageCursor; pageCursor += pagesRecapThemes; }
   const themePageMap = {};
@@ -686,6 +708,9 @@ const Impression = () => {
       })).filter(g => g.items.length > 0);
       const realizedCount = realizedByCat.reduce((n, g) => n + g.items.length, 0);
 
+      const ao = isAppelOffre(c);
+      const statusInfo = STATUS_LABELS[c.status] || STATUS_LABELS[ao ? 'ao_en_cours' : 'chantier_en_cours'];
+      const partLabel = ao ? "Mes appels d'offres" : 'Mes Chantiers';
       const hasValidCoords = Array.isArray(c.coordinates) && c.coordinates.length === 2 && !isNaN(c.coordinates[0]) && !isNaN(c.coordinates[1]);
 
       return (
@@ -711,7 +736,7 @@ const Impression = () => {
                   <div className="p-meta-chip"><Briefcase size={12}/> <span>{c.typeProjet || "Sous-traitant – suivi de chantier"}</span></div>
                   <div className="p-meta-chip"><User size={12}/> <span>{c.conducteurTravaux ? `Conducteur de travaux : ${c.conducteurTravaux}` : 'Conducteur non assigné'}</span></div>
                 </div>
-                <div className="p-status-badge">CHANTIER EN COURS</div>
+                <div className="p-status-badge" style={{ background: `${statusInfo[1]}`, color: statusInfo[2] }}>{statusInfo[0]}</div>
               </div>
               <div className="p-header-right-photo">
                 {c.photo_principale ? (
@@ -776,13 +801,21 @@ const Impression = () => {
 
             <div className="p-cards-grid-4">
                <div className="print-card">
-                  <div className="p-card-head"><Clock size={18}/> <span>Chronologie</span></div>
+                  <div className="p-card-head"><Clock size={18}/> <span>{ao ? "Appel d'offres" : 'Chronologie'}</span></div>
+                  {ao ? (
+                    <div className="p-data-table-mini">
+                       <div className="p-dt-row"><span>REMISE DES OFFRES</span><strong>{frDate(lot.dates.appelOffre) || "Non renseigné"}</strong></div>
+                       <div className="p-dt-row"><span>RÉSULTAT</span><strong>{statusInfo[0].replace("APPEL D'OFFRES ", '').toLowerCase().replace(/^./, m => m.toUpperCase())}</strong></div>
+                       <div className="p-dt-row"><span>TRAVAUX</span><strong>{c.status === 'ao_perdu' || c.status === 'perdu' ? 'Marché non attribué à Sogea' : 'Pas encore attribués : pas de dates de travaux'}</strong></div>
+                    </div>
+                  ) : (
                   <div className="p-data-table-mini">
                      <div className="p-dt-row"><span>APPEL D'OFFRE</span><strong>{frDate(lot.dates.appelOffre) || "Non renseigné"}</strong></div>
                      <div className="p-dt-row"><span>ATTRIBUÉ LE</span><strong>{frDate(lot.dates.gagne) || "-"}</strong></div>
                      <div className="p-dt-row"><span>DÉBUT</span><strong>{frDate(c.datesChantier?.debut) || "-"}</strong></div>
                      <div className="p-dt-row"><span>FIN</span><strong>{frDate(c.datesChantier?.fin) || "-"}</strong></div>
                   </div>
+                  )}
                </div>
                <div className="print-card">
                   <div className="p-card-head"><Award size={18}/> <span>Mon Rôle</span></div>
@@ -810,7 +843,7 @@ const Impression = () => {
                   </div>
                </div>
             </div>
-            <div className="page-context-footer">Mes Chantiers — {c.nom}</div>
+            <div className="page-context-footer">{partLabel} — {c.nom}</div>
             <div className="page-number-footer"></div>
           </div>
 
@@ -869,7 +902,7 @@ const Impression = () => {
                   </div>
                 ))}
              </div>
-             <div className="page-context-footer">Mes Chantiers — {c.nom}</div>
+             <div className="page-context-footer">{partLabel} — {c.nom}</div>
              <div className="page-number-footer"></div>
           </div>
         </React.Fragment>
@@ -1331,13 +1364,29 @@ const Impression = () => {
                 )}
 
                 {/* Arborescence des chantiers (récap avant) */}
-                {orderedChantierRows.length > 0 && (
+                {aoTocRows.length > 0 && (
+                  <>
+                    <div className="p-toc-section-head">Mes appels d'offres</div>
+                    {sectionPages.recapAO && (
+                      <div className="p-toc-row clickable" onClick={() => goToPage('pg-recap-ao')}><span className="p-toc-label">Récapitulatif des compétences</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {pg('pg-recap-ao', sectionPages.recapAO)}</span></div>
+                    )}
+                    {aoTocRows.map(row => (
+                      <div key={row.id} className="p-toc-row toc-depth-0 clickable" onClick={() => goToPage(`pg-ch-${row.id}`)}>
+                        <span className="p-toc-label">{row.nom}</span>
+                        <span className="p-toc-dots"></span>
+                        <span className="p-toc-page">p. {pg(`pg-ch-${row.id}`, chantierPageMap[row.id])}</span>
+                      </div>
+                    ))}
+                  </>
+                )}
+
+                {travauxTocRows.length > 0 && (
                   <>
                     <div className="p-toc-section-head">Mes Chantiers</div>
                     {sectionPages.recapChantiers && (
                       <div className="p-toc-row clickable" onClick={() => goToPage('pg-recap-chantiers')}><span className="p-toc-label">Récapitulatif des compétences</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {pg('pg-recap-chantiers', sectionPages.recapChantiers)}</span></div>
                     )}
-                    {orderedChantierRows.map(row => (
+                    {travauxTocRows.map(row => (
                       <div key={row.id} className={`p-toc-row toc-depth-${row.depth} ${row.isParent ? 'is-parent' : 'clickable'}`} onClick={row.isParent ? undefined : () => goToPage(`pg-ch-${row.id}`)}>
                         <span className="p-toc-label">{row.nom}</span>
                         {!row.isParent && <span className="p-toc-dots"></span>}
@@ -1584,6 +1633,18 @@ const Impression = () => {
           )}
 
           {/* Récapitulatif des compétences par chantier (AVANT les pages chantiers, scindé si nécessaire) */}
+          {/* PARTIE 1 : appels d'offres (récap puis fiches) */}
+          {showRecapAO && aoChunks.map((chunk, i) => renderRecapMatrix(
+            chunk.map(c => ({ id: c.id, label: c.nom })),
+            (id) => chantierCompsMap[id],
+            `Récapitulatif des compétences — Appels d'offres${aoChunks.length > 1 ? ` (${i + 1}/${aoChunks.length})` : ''}`,
+            "Récapitulatif — Appels d'offres",
+            `recap-ao-${i}`,
+            i === 0 ? 'pg-recap-ao' : undefined
+          ))}
+          {aoChantiers.map(renderChantierPage)}
+
+          {/* PARTIE 2 : chantiers (récap puis fiches) */}
           {showRecapChantiers && chantierChunks.map((chunk, i) => renderRecapMatrix(
             chunk.map(c => ({ id: c.id, label: c.nom })),
             (id) => chantierCompsMap[id],
@@ -1594,7 +1655,7 @@ const Impression = () => {
           ))}
 
           {/* Pages chantiers (feuilles uniquement, dans l'ordre de l'arborescence) */}
-          {renderableChantiers.map(renderChantierPage)}
+          {travauxChantiers.map(renderChantierPage)}
 
           {/* Récapitulatif des compétences par thème (AVANT les pages thèmes) */}
           {showRecapThemes && renderRecapMatrix(
@@ -1774,7 +1835,7 @@ const Impression = () => {
         .p-address-row { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink-muted); margin-bottom: 15px; }
         .p-meta-chips-row { display: flex; gap: 15px; margin-bottom: 20px; }
         .p-meta-chip { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--accent); opacity: 0.8; text-transform: uppercase; }
-        .p-status-badge { display: inline-block; padding: 6px 12px; background: #D1FAE5 !important; color: #065F46; border-radius: 20px; font-size: 10px; font-weight: 800; letter-spacing: 0.5px; -webkit-print-color-adjust: exact; }
+        .p-status-badge { display: inline-block; padding: 6px 12px; background: #D1FAE5; color: #065F46; border-radius: 20px; font-size: 10px; font-weight: 800; letter-spacing: 0.5px; -webkit-print-color-adjust: exact; }
         
         .p-header-right-photo { width: 220px; height: 160px; flex-shrink: 0; }
         .p-main-photo-frame { width: 100%; height: 100%; border-radius: 20px; overflow: hidden; border: 2px solid var(--accent); }
@@ -1945,6 +2006,7 @@ const Impression = () => {
         .p-toc-row.toc-depth-1 .p-toc-label { font-size: 11.5px; font-weight: 600; font-family: 'Inter', sans-serif; }
         .p-toc-row.toc-depth-1::before { content: "└"; color: var(--accent); opacity: 0.5; }
         .p-toc-row.is-parent .p-toc-label { font-size: 13px; font-weight: 900; }
+        .p-toc-row.is-parent { break-after: avoid; }
         .p-theme-imgs { display: flex; gap: 8px; margin-top: 10px; }
         .p-theme-imgs img { flex: 1; max-width: 33%; border-radius: 10px; max-height: 130px; object-fit: cover; }
 
