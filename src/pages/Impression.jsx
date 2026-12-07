@@ -6,7 +6,32 @@ import {
 import { MapContainer, TileLayer, Marker, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { THEME_DOCS, themeDocPages } from '../data/themeDocs';
+import { THEME_DOCS, themeDocPages, DOC_PAGE } from '../data/themeDocs';
+import { sortCompetences, compStyle } from '../lib/competenceBadges';
+import { withLotDefaults, findParent } from '../lib/chantierHeritage';
+
+// Bandeau de compétences posé par-dessus l'image d'une page de thème,
+// à l'emplacement exact du bandeau d'origine (les compétences suivent les cases cochées).
+// Positions en % de l'image : l'image garde le rapport 910 × 1287.
+const DocCompBand = ({ rows, label, comps, small }) => {
+  const { w, h, bandLeft, badgesLeft, bandRight } = DOC_PAGE;
+  const pad = 4;
+  const top = rows[0] - pad, bottom = rows[1] + pad;
+  const pct = (v, total) => `${(v / total) * 100}%`;
+  return (
+    <div className="p-docband" style={{ left: pct(bandLeft - 6, w), width: pct(bandRight - bandLeft + 12, w), top: pct(top, h), height: pct(bottom - top, h) }}>
+      <div className="p-docband-label" style={{ width: `${((badgesLeft - bandLeft) / (bandRight - bandLeft + 12)) * 100}%`, fontSize: small ? '5.6pt' : '6.6pt' }}>{label}</div>
+      <div className="p-docband-badges">
+        {comps.map(c => {
+          const s = compStyle(c);
+          return (
+            <span key={c} className="p-docband-badge" style={{ background: s.bg, borderColor: s.border, color: s.fg, fontSize: small ? '5.4pt' : '6.4pt' }}>{c}</span>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
 import CalendrierAlternance from '../components/CalendrierAlternance';
 import { usePeriodesAlternance } from '../lib/usePeriodesAlternance';
 import { useAvantPropos } from '../lib/useAvantPropos';
@@ -488,6 +513,9 @@ const Impression = () => {
 
   const renderChantierPage = (c) => {
     try {
+      // Intervenants et dates du marché repris du lot quand le sous-chantier ne les précise pas
+      const lot = withLotDefaults(c, findParent(c, data.chantiers));
+      const frDate = (d) => (d ? new Date(d).toLocaleDateString('fr-FR') : null);
       // Correct Journal Task Extraction
       const journalTasks = [];
       (data.journal || []).forEach(entry => {
@@ -618,10 +646,10 @@ const Impression = () => {
                <div className="print-card">
                   <div className="p-card-head"><Clock size={18}/> <span>Chronologie</span></div>
                   <div className="p-data-table-mini">
-                     <div className="p-dt-row"><span>APPEL D'OFFRE</span><strong>{c.datesChantier?.appelOffre || "Non renseigné"}</strong></div>
-                     <div className="p-dt-row"><span>ATTRIBUÉ LE</span><strong>{c.datesChantier?.gagne || "-"}</strong></div>
-                     <div className="p-dt-row"><span>DÉBUT</span><strong>{c.datesChantier?.debut || "-"}</strong></div>
-                     <div className="p-dt-row"><span>FIN</span><strong>{c.datesChantier?.fin || "-"}</strong></div>
+                     <div className="p-dt-row"><span>APPEL D'OFFRE</span><strong>{frDate(lot.dates.appelOffre) || "Non renseigné"}</strong></div>
+                     <div className="p-dt-row"><span>ATTRIBUÉ LE</span><strong>{frDate(lot.dates.gagne) || "-"}</strong></div>
+                     <div className="p-dt-row"><span>DÉBUT</span><strong>{frDate(c.datesChantier?.debut) || "-"}</strong></div>
+                     <div className="p-dt-row"><span>FIN</span><strong>{frDate(c.datesChantier?.fin) || "-"}</strong></div>
                   </div>
                </div>
                <div className="print-card">
@@ -631,11 +659,11 @@ const Impression = () => {
                <div className="print-card">
                   <div className="p-card-head"><Building2 size={18}/> <span>Intervenants</span></div>
                   <div className="p-data-table-mini">
-                     <div className="p-dt-row"><span>MOA</span><strong>{c.maitreOuvrage || "-"}</strong></div>
-                     <div className="p-dt-row"><span>MOE</span><strong>{c.maitreOeuvre || "-"}</strong></div>
-                     <div className="p-dt-row"><span>CSPS</span><strong>-</strong></div>
-                     <div className="p-dt-row"><span>CT</span><strong>-</strong></div>
-                     <div className="p-dt-row"><span>MARCHÉ</span><strong>{c.marche || "-"}</strong></div>
+                     <div className="p-dt-row"><span>MOA</span><strong>{lot.values.maitreOuvrage || "-"}</strong></div>
+                     <div className="p-dt-row"><span>MOE</span><strong>{lot.values.maitreOeuvre || "-"}</strong></div>
+                     <div className="p-dt-row"><span>CSPS</span><strong>{lot.values.csps || "-"}</strong></div>
+                     <div className="p-dt-row"><span>CT</span><strong>{lot.values.controleTechnique || "-"}</strong></div>
+                     <div className="p-dt-row"><span>MARCHÉ</span><strong>{lot.values.marche || "-"}</strong></div>
                   </div>
                </div>
                <div className="print-card">
@@ -849,6 +877,8 @@ const Impression = () => {
   const renderThemePage = (theme) => {
     const doc = THEME_DOCS[theme.id];
     if (doc) {
+      const docComps = sortCompetences(theme.competences);
+      const showBands = docComps.length > 0 && doc.head && doc.foot;
       return (
         <React.Fragment key={theme.id}>
           {themeDocPages(doc).map((src, i) => (
@@ -858,7 +888,11 @@ const Impression = () => {
                   <SiteLink path={`/themes?id=${theme.id}`} label={`Thème N°${themeNumberMap[theme.id] || ''} sur le site`} />
                 </div>
               )}
-              <img src={src} alt={`${theme.title} — page ${i + 1}`} />
+              <div className="p-docpage-frame">
+                <img src={src} alt={`${theme.title} — page ${i + 1}`} />
+                {showBands && i === 0 && <DocCompBand rows={doc.head} label="COMPÉTENCES VISÉES :" comps={docComps} />}
+                {showBands && <DocCompBand rows={doc.foot} label="COMPÉTENCES ACQUISES :" comps={docComps} small />}
+              </div>
             </div>
           ))}
         </React.Fragment>
@@ -1652,6 +1686,13 @@ const Impression = () => {
         .p-site-link-url { text-decoration: underline; font-weight: 700; }
         .p-site-link + h1 { margin-top: 0; }
         .p-docpage { position: relative; }
+        /* Cadre exactement à la taille de l'image (rapport 910 × 1287), centré dans la page */
+        .p-docpage-frame { position: relative; width: calc(296mm * 910 / 1287); height: 296mm; margin: 0 auto; }
+        .p-docpage-frame img { width: 100% !important; height: 100% !important; }
+        .p-docband { position: absolute; z-index: 4; display: flex; align-items: center; background: #ffffff !important; padding: 0 6px; box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .p-docband-label { flex-shrink: 0; font-family: Arial, Helvetica, sans-serif; font-weight: 700; color: #8B6B4A; letter-spacing: 0.12em; white-space: nowrap; }
+        .p-docband-badges { flex: 1; display: flex; gap: 3px; height: 72%; }
+        .p-docband-badge { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; font-family: Arial, Helvetica, sans-serif; font-weight: 700; border-top: 1px solid; border-bottom: 1px solid; border-left: none; border-right: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .p-docpage-link { position: absolute; top: 4mm; left: 0; right: 0; display: flex; justify-content: center; z-index: 5; }
         .p-docpage-link .p-site-link { margin: 0; }
 

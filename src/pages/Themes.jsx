@@ -722,7 +722,7 @@ const Themes = () => {
             </div>
           ) : (
             THEME_DOCS[selectedTheme.id] ? (
-              <ThemeDocument docKey={THEME_DOCS[selectedTheme.id].key} onImageClick={setEnlargedImage} />
+              <ThemeDocument docKey={THEME_DOCS[selectedTheme.id].key} competences={selectedTheme.competences} onImageClick={setEnlargedImage} />
             ) : (
             // High-End Structured Dossier View
             <div className="theme-dossier-view">

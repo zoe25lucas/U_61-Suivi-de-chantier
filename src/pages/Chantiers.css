@@ -719,6 +719,9 @@
   border: 1px solid var(--border-mid, #d8cbb8);
   border-radius: 8px;
 }
+/* Valeur reprise du lot (chantier parent) */
+.lot-tag { display: inline-block; margin-left: 6px; padding: 0 6px; font-size: 9px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted, #8b7a63); background: var(--bg-stripe, #efe7da); border-radius: 999px; vertical-align: middle; }
+.lot-hint { flex-shrink: 0; font-size: 11px; font-style: italic; color: var(--ink-muted, #8b7a63); }
 .data-input::placeholder { color: var(--ink-dim, #b5a892); font-style: italic; }
 .data-input:focus { outline: none; border-color: var(--accent, #8b6e4e); box-shadow: 0 0 0 3px rgba(139,110,78,0.15); }
 

@@ -4,6 +4,7 @@ import { MapContainer, TileLayer, Marker, Popup, LayersControl, Polyline, useMap
 import L from 'leaflet';
 const { BaseLayer } = LayersControl;
 import { supabase } from '../lib/supabase';
+import { withLotDefaults } from '../lib/chantierHeritage';
 import { 
   Building2, 
   MapPin, 
@@ -1037,6 +1038,8 @@ const Chantiers = () => {
     // Chantier parent (pour le fil d'Ariane) et chantiers éligibles comme parent
     const parentChantier = parent_id ? chantiers.find(c => String(c.id) === String(parent_id)) : null;
     const parentOptions = chantiers.filter(c => c.id !== selectedChantier.id && !c.parent_id);
+    // Intervenants et dates du marché repris du lot quand le sous-chantier ne les précise pas
+    const lot = withLotDefaults(selectedChantier, parentChantier);
     
     // Normalize old statuses
     let currentStatus = selectedChantier.status;
@@ -1414,6 +1417,7 @@ const Chantiers = () => {
                             onChange={(e) => handleUpdateNested('datesChantier', 'appelOffre', e.target.value)}
                             className="data-input"
                           />
+                          {!datesChantier?.appelOffre && lot.from.has('dates.appelOffre') && <span className="lot-hint">Lot : {new Date(lot.dates.appelOffre).toLocaleDateString('fr-FR')}</span>}
                         </div>
                         <div className="data-row">
                           <span className="data-label">Attribué le</span>
@@ -1423,17 +1427,18 @@ const Chantiers = () => {
                             onChange={(e) => handleUpdateNested('datesChantier', 'gagne', e.target.value)}
                             className="data-input"
                           />
+                          {!datesChantier?.gagne && lot.from.has('dates.gagne') && <span className="lot-hint">Lot : {new Date(lot.dates.gagne).toLocaleDateString('fr-FR')}</span>}
                         </div>
                       </>
                     ) : (
                       <>
                         <div className="data-row">
                           <span className="data-label">Appel d'offre</span>
-                          <span className="data-value">{datesChantier?.appelOffre ? new Date(datesChantier.appelOffre).toLocaleDateString('fr-FR') : 'Non renseigné'}</span>
+                          <span className="data-value">{lot.dates.appelOffre ? new Date(lot.dates.appelOffre).toLocaleDateString('fr-FR') : 'Non renseigné'}{lot.from.has('dates.appelOffre') && <span className="lot-tag" title="Repris du lot">lot</span>}</span>
                         </div>
                         <div className="data-row">
                           <span className="data-label">Attribué le</span>
-                          <span className="data-value">{datesChantier?.gagne ? new Date(datesChantier.gagne).toLocaleDateString('fr-FR') : '-'}</span>
+                          <span className="data-value">{lot.dates.gagne ? new Date(lot.dates.gagne).toLocaleDateString('fr-FR') : '-'}{lot.from.has('dates.gagne') && <span className="lot-tag" title="Repris du lot">lot</span>}</span>
                         </div>
                       </>
                     )}
@@ -1495,11 +1500,14 @@ const Chantiers = () => {
                           <input 
                             value={field.value || ''} 
                             onChange={(e) => handleUpdateSelected(field.key, e.target.value)}
-                            placeholder={field.placeholder}
+                            placeholder={lot.from.has(field.key) ? `Repris du lot : ${lot.values[field.key]}` : field.placeholder}
                             className="data-input"
                           />
                         ) : (
-                          <span className="data-value">{field.value || '-'}</span>
+                          <span className="data-value">
+                            {lot.values[field.key] || '-'}
+                            {lot.from.has(field.key) && <span className="lot-tag" title={`Repris du lot ${parentChantier?.nom || ''}`}>lot</span>}
+                          </span>
                         )}
                       </div>
                     ))}
