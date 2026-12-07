@@ -35,6 +35,7 @@ const DocCompBand = ({ rows, label, comps, small }) => {
 import CalendrierAlternance from '../components/CalendrierAlternance';
 import { usePeriodesAlternance } from '../lib/usePeriodesAlternance';
 import { useAvantPropos } from '../lib/useAvantPropos';
+import { CONCLUSION_PAGES } from '../data/conclusion';
 import { withLiveAge } from '../lib/age';
 import EntrepriseBlock from '../components/EntrepriseBlocks';
 import OrgChart from '../components/OrgChart';
@@ -236,7 +237,8 @@ const Impression = () => {
     entreprise: true,
     chantiers: false,
     themes: false,
-    competences: false
+    competences: false,
+    conclusion: true
   });
 
   const [selectedChantierIds, setSelectedChantierIds] = useState([]);
@@ -350,7 +352,8 @@ const Impression = () => {
   const themePageCount = (t) => (THEME_DOCS[t.id] ? THEME_DOCS[t.id].pages : 1);
   const pagesThemes = themesToPrint.reduce((n, t) => n + themePageCount(t), 0); // 1 page / thème (ou pages du document)
   const pagesComp = selection.competences ? 1 : 0;
-  const hasAnySelection = (pagesAvantPropos + pagesProfil + pagesFormation + pagesEntreprise + pagesChantiers + pagesRecapChantiers + pagesRecapThemes + pagesThemes + pagesComp) > 0;
+  const pagesConclusion = selection.conclusion ? CONCLUSION_PAGES.length : 0;
+  const hasAnySelection = (pagesAvantPropos + pagesProfil + pagesFormation + pagesEntreprise + pagesChantiers + pagesRecapChantiers + pagesRecapThemes + pagesThemes + pagesComp + pagesConclusion) > 0;
 
   // Page 1 = couverture (toujours), puis remerciements, sommaire (si sélection), contenu ensuite
   const sectionPages = {};
@@ -375,6 +378,7 @@ const Impression = () => {
   const themePageMap = {};
   themesToPrint.forEach(t => { themePageMap[t.id] = pageCursor; pageCursor += themePageCount(t); });
   if (pagesComp) { sectionPages.competences = pageCursor; pageCursor += pagesComp; }
+  if (pagesConclusion) { sectionPages.conclusion = pageCursor; pageCursor += pagesConclusion; }
   const totalPages = pageCursor - 1;
 
   // Numérotation séquentielle des thèmes IMPRIMÉS (si on en saute un, les suivants se renumérotent)
@@ -1021,6 +1025,7 @@ const Impression = () => {
            <label className="select-item"><input type="checkbox" checked={selection.chantiers} onChange={e => setSelection({...selection, chantiers: e.target.checked})} /><span>Mes Chantiers</span></label>
            <label className="select-item"><input type="checkbox" checked={selection.themes} onChange={e => setSelection({...selection, themes: e.target.checked})} /><span>Thèmes d'étude</span></label>
            <label className="select-item"><input type="checkbox" checked={selection.competences} onChange={e => setSelection({...selection, competences: e.target.checked})} /><span>Compétences (Tableau U61)</span></label>
+                <label className="select-item"><input type="checkbox" checked={selection.conclusion} onChange={e => setSelection({...selection, conclusion: e.target.checked})} /><span>Conclusion (bilan et projet professionnel)</span></label>
         </div>
 
         {selection.chantiers && (
@@ -1230,6 +1235,10 @@ const Impression = () => {
 
                 {sectionPages.competences && (
                   <div className="p-toc-row clickable" style={{ marginTop: '8px' }} onClick={() => goToPage('pg-competences')}><span className="p-toc-label">Compétences — Tableau U61</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {sectionPages.competences}</span></div>
+                )}
+
+                {sectionPages.conclusion && (
+                  <div className="p-toc-row clickable" style={{ marginTop: '8px' }} onClick={() => goToPage('pg-conclusion-0')}><span className="p-toc-label">Conclusion — bilan et projet professionnel</span><span className="p-toc-dots"></span><span className="p-toc-page">p. {sectionPages.conclusion}</span></div>
                 )}
               </div>
               <div className="page-context-footer">Sommaire</div>
@@ -1470,6 +1479,29 @@ const Impression = () => {
           {themesToPrint.map(renderThemePage)}
 
           {selection.competences && renderCompetencesU61()}
+
+          {/* CONCLUSION : bilan et projet professionnel */}
+          {selection.conclusion && CONCLUSION_PAGES.map((page, i) => (
+            <div key={page.id} className="print-page-wrap p-ap-page" id={`pg-conclusion-${i}`}>
+              <div className="p-header-main" style={{ marginBottom: '1.5rem' }}>
+                <div className="p-info-box">
+                  <div className="p-eyebrow">CONCLUSION</div>
+                  <SiteLink path="/conclusion" />
+                  <h1 className="p-name">{page.titre}</h1>
+                </div>
+              </div>
+              <div className="p-ap-body">
+                {page.blocs.map(b => (
+                  <div key={b.titre} className="p-concl-bloc">
+                    <h3 className="p-concl-titre">{b.titre}</h3>
+                    {b.paragraphes.map((txt, j) => <p key={j} className="p-ap-text">{txt}</p>)}
+                  </div>
+                ))}
+              </div>
+              <div className="page-context-footer">Conclusion</div>
+              <div className="page-number-footer"></div>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -1691,6 +1723,8 @@ const Impression = () => {
         /* Cadre exactement à la taille de l'image (rapport 910 × 1287), centré dans la page */
         .p-docpage-frame { position: relative; width: calc(296mm * 910 / 1287); height: 296mm; margin: 0 auto; }
         .p-docpage-frame img { width: 100% !important; height: 100% !important; }
+        .p-concl-bloc { margin-bottom: 1.1rem; }
+        .p-concl-titre { font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px; color: var(--accent); margin: 0 0 0.5rem; padding-bottom: 4px; border-bottom: 1.5px solid var(--border); }
         .p-docfoot-fix { position: absolute; z-index: 4; display: flex; align-items: center; padding-left: 0.7mm; box-sizing: border-box; background: #ffffff !important; font-family: Arial, Helvetica, sans-serif; font-size: 7pt; letter-spacing: 0.16em; color: #968770; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .p-docband { position: absolute; z-index: 4; display: flex; align-items: center; background: #ffffff !important; padding: 0 6px; box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .p-docband-label { flex-shrink: 0; font-family: Arial, Helvetica, sans-serif; font-weight: 700; color: #8B6B4A; letter-spacing: 0.12em; white-space: nowrap; }

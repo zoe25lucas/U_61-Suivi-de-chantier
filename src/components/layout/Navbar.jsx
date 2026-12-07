@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { Home, User, GraduationCap, Briefcase, BookOpen, Building2, Star, Printer, Settings, FolderOpen, ScrollText } from 'lucide-react';
+import { Home, User, GraduationCap, Briefcase, BookOpen, Building2, Star, Printer, Settings, FolderOpen, ScrollText, Flag } from 'lucide-react';
 
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
@@ -51,6 +51,7 @@ const Navbar = () => {
     { to: '/chantiers', icon: Building2, label: 'Chantiers' },
     { to: '/themes', icon: FolderOpen, label: 'Thèmes' },
     { to: '/competences', icon: Star, label: 'Compétences' },
+    { to: '/conclusion', icon: Flag, label: 'Conclusion' },
     { to: '/impression', icon: Printer, label: 'Impression' },
   ];
 

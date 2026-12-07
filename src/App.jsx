@@ -11,6 +11,7 @@ import Journal from './pages/Journal';
 import Entreprise from './pages/Entreprise';
 import Themes from './pages/Themes';
 import AvantPropos from './pages/AvantPropos';
+import Conclusion from './pages/Conclusion';
 
 function App() {
   return (
@@ -26,6 +27,7 @@ function App() {
           <Route path="/chantiers" element={<Chantiers />} />
           <Route path="/themes" element={<Themes />} />
           <Route path="/competences" element={<Competences />} />
+          <Route path="/conclusion" element={<Conclusion />} />
           <Route path="/impression" element={<Impression />} />
           <Route path="/admin" element={<Admin />} />
         </Routes>
