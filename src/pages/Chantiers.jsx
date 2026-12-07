@@ -1576,7 +1576,8 @@ const Chantiers = () => {
                         <div>
                           <label className="data-label" style={{ marginBottom: '5px', display: 'block' }}>Le Projet</label>
                           <textarea 
-                            value={descriptionProjet?.projet || ''} 
+                            value={descriptionProjet?.projet || ''}
+                            placeholder={lot.from.has('description.projet') ? `Repris du lot : ${lot.description.projet}` : ''}
                             onChange={(e) => handleUpdateNested('descriptionProjet', 'projet', e.target.value)}
                             style={{ width: '100%', minHeight: '80px', border: '1px solid #ddd', borderRadius: '8px', padding: '10px', fontSize: '13px' }}
                           />
@@ -1592,8 +1593,8 @@ const Chantiers = () => {
                       </div>
                     ) : (
                       <>
-                        <p><strong>Le Projet :</strong> {descriptionProjet?.projet || '-'}</p>
-                        {descriptionProjet?.existant && <p style={{marginTop:'10px'}}><strong>L'Existant :</strong> {descriptionProjet.existant}</p>}
+                        <p><strong>Le Projet :</strong> {lot.description.projet || '-'}{lot.from.has('description.projet') && <span className="lot-tag" title={`Repris du lot ${parentChantier?.nom || ''}`}>lot</span>}</p>
+                        {lot.description.existant && <p style={{marginTop:'10px'}}><strong>L'Existant :</strong> {lot.description.existant}{lot.from.has('description.existant') && <span className="lot-tag" title={`Repris du lot ${parentChantier?.nom || ''}`}>lot</span>}</p>}
                       </>
                     )}
                   </div>

@@ -1,5 +1,6 @@
 // Héritage des informations communes d'un lot (chantier parent) vers ses sous-chantiers.
-// Seuls les intervenants et les dates du marché sont communs ; le rôle, la description,
+// Les intervenants, les dates du marché et la description (si le sous-chantier n'a pas la sienne)
+// sont communs ; le rôle,
 // le journal, les dates de début/fin, les photos… restent propres à chaque sous-chantier.
 // Une valeur saisie sur le sous-chantier est toujours prioritaire.
 
@@ -22,7 +23,13 @@ export const withLotDefaults = (chantier, parent) => {
     const pv = parent?.datesChantier?.[k];
     if (isEmpty(dates[k]) && !isEmpty(pv)) { dates[k] = pv; from.add(`dates.${k}`); }
   });
-  return { values, dates, from };
+  // Description du marché : reprise du lot tant que le sous-chantier n'a pas la sienne
+  const description = { ...(chantier?.descriptionProjet || {}) };
+  ['projet', 'existant'].forEach(k => {
+    const pv = parent?.descriptionProjet?.[k];
+    if (isEmpty(description[k]) && !isEmpty(pv)) { description[k] = pv; from.add(`description.${k}`); }
+  });
+  return { values, dates, description, from };
 };
 
 export const findParent = (chantier, list) =>

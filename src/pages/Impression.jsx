@@ -676,8 +676,8 @@ const Impression = () => {
                <div className="print-card">
                   <div className="p-card-head"><Star size={18}/> <span>Description Technique</span></div>
                   <div className="p-card-text-small">
-                     {c.descriptionProjet?.projet ? (
-                       <div dangerouslySetInnerHTML={{ __html: String(c.descriptionProjet.projet).replace(/\\n/g, '<br/>') }} />
+                     {lot.description.projet ? (
+                       <div dangerouslySetInnerHTML={{ __html: String(lot.description.projet).replace(/\\n/g, '<br/>') }} />
                      ) : "Aucune description technique renseignée."}
                   </div>
                </div>
