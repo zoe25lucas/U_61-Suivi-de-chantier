@@ -892,6 +892,8 @@ const Impression = () => {
                 <img src={src} alt={`${theme.title} — page ${i + 1}`} />
                 {showBands && i === 0 && <DocCompBand rows={doc.head} label="COMPÉTENCES VISÉES :" comps={docComps} />}
                 {showBands && <DocCompBand rows={doc.foot} label="COMPÉTENCES ACQUISES :" comps={docComps} small />}
+                {/* Le pied de page des documents Word indique "U42" : l'épreuve est l'U61 */}
+                <div className="p-docfoot-fix" style={{ left: `${(74 / DOC_PAGE.w) * 100}%`, width: `${(30 / DOC_PAGE.w) * 100}%`, top: `${(1214 / DOC_PAGE.h) * 100}%`, height: `${(18 / DOC_PAGE.h) * 100}%` }}>U61</div>
               </div>
             </div>
           ))}
@@ -1689,6 +1691,7 @@ const Impression = () => {
         /* Cadre exactement à la taille de l'image (rapport 910 × 1287), centré dans la page */
         .p-docpage-frame { position: relative; width: calc(296mm * 910 / 1287); height: 296mm; margin: 0 auto; }
         .p-docpage-frame img { width: 100% !important; height: 100% !important; }
+        .p-docfoot-fix { position: absolute; z-index: 4; display: flex; align-items: center; padding-left: 0.7mm; box-sizing: border-box; background: #ffffff !important; font-family: Arial, Helvetica, sans-serif; font-size: 7pt; letter-spacing: 0.16em; color: #968770; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .p-docband { position: absolute; z-index: 4; display: flex; align-items: center; background: #ffffff !important; padding: 0 6px; box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .p-docband-label { flex-shrink: 0; font-family: Arial, Helvetica, sans-serif; font-weight: 700; color: #8B6B4A; letter-spacing: 0.12em; white-space: nowrap; }
         .p-docband-badges { flex: 1; display: flex; gap: 3px; height: 72%; }
